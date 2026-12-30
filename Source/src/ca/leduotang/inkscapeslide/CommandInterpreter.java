@@ -123,7 +123,7 @@ public class CommandInterpreter extends SvgProcessor
 		NodeList lines = null;
 		try
 		{
-			lines = (NodeList) m_xpath.compile("text/tspan[text()]").evaluate(n, XPathConstants.NODESET);
+			lines = (NodeList) m_xpath.compile("text/tspan").evaluate(n, XPathConstants.NODESET);
 		}
 		catch (XPathExpressionException e)
 		{
@@ -332,8 +332,15 @@ public class CommandInterpreter extends SvgProcessor
 	public void outputSlide() throws XPathExpressionException
 	{
 		Slide slide = new Slide();
-		slide.addAll(m_templateLayers);
 		slide.addAll(m_currentLayers);
+		// Explicitly selected layers take precedence over their template opacity.
+		for (LayerOccurrence layer : m_templateLayers)
+		{
+			if (!slide.contains(layer))
+			{
+				slide.add(layer);
+			}
+		}
 		m_slides.add(getSvgSlide(slide));
 	}
 
