@@ -119,6 +119,12 @@ public class Main
 		{
 			first_page_only = true;
 		}
+		boolean multipage = map.hasOption("multipage");
+		if (multipage && (burst || !"pdf".equals(out_format)))
+		{
+			stderr.println("--multipage requires PDF slideshow output");
+			return RET_SYNTAX;
+		}
 		stdout.println(getGreeting());
 
 		// Get list of files to process
@@ -171,6 +177,7 @@ public class Main
 			}
 			doc.getDocumentElement().normalize();
 			List<InkscapeRunnable> pdfs = new ArrayList<InkscapeRunnable>();
+			byte[] deckPdf = null;
 			if (burst)
 			{
 				LayerBurster s = new LayerBurster(doc);
@@ -205,21 +212,31 @@ public class Main
 					CommandInterpreter s = new CommandInterpreter(doc);
 					s.interpret();
 					List<Document> slides = s.getSlides();
-					int total = slides.size();
-					StatusCallback status = new StatusCallback(stdout, total);
-					for (int i = 0; i < slides.size(); i++)
+					if (multipage && slides.size() > 1)
 					{
-						Document slide_doc = slides.get(i);
-						if (first_page_only)
+						stdout.println("Exporting " + slides.size() + " slides in one document");
+						deckPdf = MultipageSvg.export(slides, ink_path);
+						if (deckPdf == null)
 						{
-							SvgProcessor.removeInkscapePages(slide_doc);
+							stderr.println("Multi-page export unavailable. Exporting each slide separately.");
 						}
-						SvgPrinter printer = new SvgPrinter();
-						ByteArrayOutputStream baos = new ByteArrayOutputStream();
-						printer.print(slide_doc, baos);
-						InkscapeRunnable inkr = new InkscapeRunnable(ink_path, baos.toString(), status, first_page_only, out_format);
-						pdfs.add(inkr);
-						executor.execute(inkr);
+					}
+					if (deckPdf == null)
+					{
+						StatusCallback status = new StatusCallback(stdout, slides.size());
+						for (Document slide_doc : slides)
+						{
+							if (first_page_only)
+							{
+								SvgProcessor.removeInkscapePages(slide_doc);
+							}
+							SvgPrinter printer = new SvgPrinter();
+							ByteArrayOutputStream baos = new ByteArrayOutputStream();
+							printer.print(slide_doc, baos);
+							InkscapeRunnable inkr = new InkscapeRunnable(ink_path, baos.toString(), status, first_page_only, out_format);
+							pdfs.add(inkr);
+							executor.execute(inkr);
+						}
 					}
 				}
 				catch (CommandException e)
@@ -251,7 +268,11 @@ public class Main
 				// Preserve interrupt status
 				Thread.currentThread().interrupt();
 			}
-			if (!burst)
+			if (deckPdf != null)
+			{
+				os.write(deckPdf);
+			}
+			else if (!burst)
 			{
 				List<byte[]> output_bytes = new ArrayList<byte[]>(pdfs.size());
 				for (int slide_nb = 0; slide_nb < pdfs.size(); slide_nb++)
@@ -296,6 +317,7 @@ public class Main
 	{
 		CliParser parser = new CliParser();
 		parser.addArgument(new Argument().withLongName("burst").withDescription("Burst layers into separate files"));
+		parser.addArgument(new Argument().withLongName("multipage").withDescription("Export the PDF in one Inkscape 1.2+ invocation"));
 		parser.addArgument(new Argument().withLongName("format").withArgument("fmt").withDescription("Set output format (PDF or PNG)"));
 		parser.addArgument(new Argument().withLongName("threads").withArgument("n").withDescription("Use up to n threads"));
 		parser.addArgument(new Argument().withLongName("inkpath").withArgument("path").withDescription("Set path to Inkscape"));
