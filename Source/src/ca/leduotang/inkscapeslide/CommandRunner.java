@@ -201,6 +201,8 @@ public class CommandRunner extends Thread
 		}
 		catch (InterruptedException e)
 		{
+			m_errorCode = -1;
+			Thread.currentThread().interrupt();
 			// Destroy the running command
 			if (process != null)
 			{

@@ -17,9 +17,8 @@
  */
 package ca.leduotang.inkscapeslide;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Path;
 
 public class NamedInkscapeRunnable extends InkscapeRunnable
 {
@@ -34,6 +33,7 @@ public class NamedInkscapeRunnable extends InkscapeRunnable
 	@Override
 	public void run()
 	{
+		m_outputBytes = null;
 		String[] arguments;
 		if (m_outFormat.compareToIgnoreCase("PDF") == 0)
 		{
@@ -47,21 +47,34 @@ public class NamedInkscapeRunnable extends InkscapeRunnable
 		else
 		{
 			m_callback.error("Unsupported export type: " + m_outFormat);
+			m_callback.done();
 			return;
 		}
 		CommandRunner runner = new CommandRunner(arguments, m_fileContents);
-		runner.run();
-		m_outputBytes = runner.getBytes();
-		File output_file = new File(m_filename);
-		try (FileOutputStream outputStream = new FileOutputStream(output_file)) 
+		try
 		{
-			outputStream.write(m_outputBytes);
+			runner.run();
+			if (runner.getErrorCode() != 0)
+			{
+				m_callback.error("Inkscape failed for " + m_filename + " with code " + runner.getErrorCode());
+				return;
+			}
+			byte[] bytes = runner.getBytes();
+			if (bytes == null || bytes.length == 0)
+			{
+				m_callback.error("No output for " + m_filename);
+				return;
+			}
+			Main.publish(Path.of(m_filename), out -> out.write(bytes));
+			m_outputBytes = bytes;
 		}
 		catch (IOException e)
 		{
-			// TODO Auto-generated catch block
-			e.printStackTrace();
+			m_callback.error("Cannot write " + m_filename + ": " + e.getMessage());
 		}
-		m_callback.done();
+		finally
+		{
+			m_callback.done();
+		}
 	}
 }

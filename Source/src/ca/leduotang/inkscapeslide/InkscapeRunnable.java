@@ -98,17 +98,19 @@ public class InkscapeRunnable implements Runnable
 			runner = new CommandRunner(new String[] {m_inkPath, "--pipe", "--export-filename=-", "--export-type=" + out_format}, m_fileContents);
 		}
 		runner.run();
-		m_outputBytes = runner.getBytes();
-		if (m_outputBytes == null || m_outputBytes.length == 0)
-		{
-			m_callback.error("Inkscape process did not return any data");
-			m_callback.done();
-			return;
-		}
 		int code = runner.getErrorCode();
 		if (code != 0)
 		{
+			m_outputBytes = null;
 			m_callback.error("Inkscape process returned error code " + code);
+		}
+		else
+		{
+			m_outputBytes = runner.getBytes();
+			if (m_outputBytes == null || m_outputBytes.length == 0)
+			{
+				m_callback.error("Inkscape process did not return any data");
+			}
 		}
 		m_callback.done();
 	}
